@@ -1,0 +1,8 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+class Consultation extends Model
+{
+ protected $fillable = ['name','email','phone','country','category','education','experience','date','message','status'];
+ protected $casts = ['date' => 'date'];
+}

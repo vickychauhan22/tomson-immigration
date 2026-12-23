@@ -1,0 +1,10 @@
+export const services = [
+ ['Permanent Residency','Explore suitable long-term settlement pathways based on your profile.','permanent-residency'],['Student Visa','Plan your international education journey, from course selection to visa documentation.','student-visa'],['Work Visa','Understand employer-sponsored and skilled work routes in selected destinations.','work-visa'],['Visitor Visa','Prepare a clear, well-organised visitor application for your travel purpose.','visitor-visa'],['Tourist Visa','Get guidance on tourism-focused entry requirements and supporting documents.','tourist-visa'],['Business Immigration','Explore business, entrepreneur and investor routes where available.','business-immigration'],['Family Sponsorship','Understand family reunification options and sponsor requirements.','family-sponsorship'],['Spouse Visa','Get guidance on partner and spouse application documentation.','spouse-visa'],['Skilled Migration','Review occupation, qualification and experience factors for skilled routes.','skilled-migration'],['Citizenship Guidance','Understand residence, eligibility and naturalisation requirements.','citizenship-guidance']
+].map(([name,description,slug])=>({name,description,slug}));
+export const countries = ['Canada','Australia','United Kingdom','United States','New Zealand','Germany','France','Ireland','Dubai / UAE'].map((name)=>({name,slug:name.toLowerCase().replaceAll(' ','-').replace('/','')}));
+export const faqs = [
+ ['How do I begin?','Start with an enquiry and share your intended destination and goal. A consultant can then explain the next steps.'],
+ ['Can you guarantee a visa?','No. Visa decisions are made by the relevant government authority. We provide guidance and document-preparation support only.'],
+ ['Which documents will I need?','Requirements vary by country, visa category and personal circumstances. A tailored checklist should be prepared after an initial profile review.'],
+ ['How long does processing take?','Processing times vary and can change. Always check the relevant official government website for current estimates.']
+];
