@@ -20,7 +20,260 @@ function InfoPage({type}){let study=type==='study';return <><PageHero eyebrow={s
 function Stories(){return <><PageHero eyebrow="PEOPLE & POSSIBILITIES" title="Every journey is personal." copy="A place for real experiences, shared with permission and presented with care."/><section className="section-pad"><div className="demo-banner">DEMO CONTENT — No genuine client testimonials have been supplied yet. Replace this section only with verified stories and documented client consent.</div><div className="story-grid">{['Study journey','Career pathway','Family plans'].map((x,i)=><article className="story-card" key={x}><span>DEMO PLACEHOLDER 0{i+1}</span><h3>{x}</h3><p>Reserved for a genuine client story, including their own words and approved media.</p></article>)}</div></section></>}
 function Blog(){return <><PageHero eyebrow="INSIGHTS & RESOURCES" title="Information for your next step." copy="Guides and explainers to help you ask better questions and stay informed."/><section className="section-pad"><div className="demo-banner">Editorial placeholder: publish reviewed, dated articles with links to official sources before launch.</div><div className="story-grid">{['Preparing for a study abroad conversation','Understanding skilled migration factors','Building a visitor visa document checklist'].map((x,i)=><article className="story-card" key={x}><span>GUIDE · EDITORIAL DRAFT</span><h3>{x}</h3><p>Content to be reviewed by an appropriately qualified immigration professional.</p><Link className="under-link" to="/contact">Ask a question <ArrowRight/></Link></article>)}</div></section></>}
 function FormPage({consult=false}){const [values,setValues]=useState({name:'',email:'',phone:'',country:'',category:'',education:'',experience:'',date:'',message:''});const [status,setStatus]=useState('');const update=e=>setValues({...values,[e.target.name]:e.target.value});async function submit(e){e.preventDefault();setStatus('Sending…');try{let r=await fetch(`${API}/${consult?'consultations':'enquiries'}`,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(values)});let data=await r.json();if(!r.ok)throw new Error(data.message||'Please check the details and try again.');setStatus('Thank you. Your request has been received.');setValues({name:'',email:'',phone:'',country:'',category:'',education:'',experience:'',date:'',message:''});}catch(err){setStatus(`Could not submit: ${err.message}. Check that the Laravel API is running.`)}}return <><PageHero eyebrow={consult?'PERSONAL CONSULTATION':'WE’RE HERE TO HELP'} title={consult?'Let’s plan your next step.':'Start a conversation with us.'} copy={consult?'Request a consultation and tell us a little about your intended destination and goals.':'Share your question and contact details. Our team can follow up with you.'}/><section className="section-pad form-layout"><div><Eyebrow>{consult?'BOOK A CONSULTATION':'SEND AN ENQUIRY'}</Eyebrow><h2>Tell us a little<br/><em>about your plans.</em></h2><p>Fields marked * are required. Please do not submit passwords, payment card details or other sensitive information.</p><div className="contact-lines"><p><Phone/> +91 XXXXX XXXXX</p><p><Mail/> hello@tomsonimmigration.com</p><p><MapPin/> Company address to be added</p></div><a className="whatsapp" href="https://wa.me/910000000000" target="_blank" rel="noreferrer">WhatsApp us <ArrowRight/></a><small>Replace this demo WhatsApp number before publishing.</small></div><form className="enquiry-form" onSubmit={submit}><div className="field-grid"><label>Full name *<input name="name" value={values.name} onChange={update} required/></label><label>Email address *<input type="email" name="email" value={values.email} onChange={update} required/></label><label>Phone number *<input name="phone" value={values.phone} onChange={update} required/></label><label>Destination country<select name="country" value={values.country} onChange={update}><option value="">Select destination</option>{countries.map(c=><option key={c.slug}>{c.name}</option>)}</select></label><label>Visa category<select name="category" value={values.category} onChange={update}><option value="">Select category</option>{services.map(s=><option key={s.slug}>{s.name}</option>)}</select></label><label>Education<input name="education" value={values.education} onChange={update}/></label><label>Work experience<input name="experience" value={values.experience} onChange={update}/></label>{consult&&<label>Preferred date<input type="date" name="date" value={values.date} onChange={update} min={new Date().toISOString().slice(0,10)}/></label>}</div><label>How can we help?<textarea name="message" rows="4" value={values.message} onChange={update}/></label><button className="btn gold" type="submit">{consult?'Request consultation':'Submit enquiry'} <ArrowRight/></button>{status&&<p className="form-status" role="status">{status}</p>}<small>Submitting this form permits our team to contact you about this request. Add a complete privacy policy and consent flow before production.</small></form></section><section className="map-placeholder"><MapPin/><h3>Visit our office</h3><p>Office address and verified Google Maps embed to be added by the company.</p></section></>}
-function Admin(){return <><PageHero eyebrow="ADMINISTRATION" title="Website control centre." copy="A starter dashboard interface. Production access must be protected by authenticated, role-based Laravel routes."/><section className="section-pad"><div className="demo-banner">DEMO ADMIN UI — Authentication and protected data endpoints must be configured before this dashboard is used with real customer data.</div><div className="admin-stats">{[['New enquiries','—'],['Consultations','—'],['Published blogs','—'],['Services','10']].map(([a,b])=><div key={a}><span>{a}</span><strong>{b}</strong></div>)}</div><div className="admin-links">{['Enquiry management','Consultation management','Country management','Service management','Blog CRUD','Testimonials','FAQs','Website content','Contact details','Image library'].map(x=><div key={x}><h3>{x}</h3><p>Connect this module to authenticated Laravel admin APIs.</p></div>)}</div></section></>}
+
+function Admin() {
+  const [token, setToken] = useState(() => sessionStorage.getItem('tomson_admin_token') || '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [enquiries, setEnquiries] = useState([]);
+  const [consultations, setConsultations] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+
+  React.useEffect(() => {
+    if (!token) return;
+
+    async function loadDashboard() {
+      setDataLoading(true);
+      setError('');
+
+      try {
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json'
+        };
+
+        const [enquiryResponse, consultationResponse] = await Promise.all([
+          fetch(`${API}/admin/enquiries`, { headers }),
+          fetch(`${API}/admin/consultations`, { headers })
+        ]);
+
+        if (!enquiryResponse.ok || !consultationResponse.ok) {
+          throw new Error('Session expired. Please login again.');
+        }
+
+        const enquiryData = await enquiryResponse.json();
+        const consultationData = await consultationResponse.json();
+
+        setEnquiries(enquiryData.data?.data || []);
+        setConsultations(consultationData.data?.data || []);
+      } catch (err) {
+        setError(err.message);
+        sessionStorage.removeItem('tomson_admin_token');
+        setToken('');
+      } finally {
+        setDataLoading(false);
+      }
+    }
+
+    loadDashboard();
+  }, [token]);
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(`${API}/admin/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Login failed.');
+      }
+
+      sessionStorage.setItem('tomson_admin_token', result.token);
+      setToken(result.token);
+      setPassword('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await fetch(`${API}/admin/logout`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json'
+        }
+      });
+    } catch (err) {
+      console.error('Logout error:', err);
+    }
+
+    sessionStorage.removeItem('tomson_admin_token');
+    setToken('');
+    setEnquiries([]);
+    setConsultations([]);
+    setEmail('');
+    setPassword('');
+    setError('');
+  }
+
+  if (!token) {
+    return (
+      <>
+        <PageHero
+          eyebrow="ADMINISTRATION"
+          title="Welcome back."
+          copy="Sign in to access your website administration dashboard."
+        />
+
+        <section className="section-pad">
+          <form className="enquiry-form" onSubmit={handleLogin} style={{ maxWidth: '500px', margin: 'auto' }}>
+            <h2>Admin Login</h2>
+
+            <label>Email Address</label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="Enter admin email"
+              required
+            />
+
+            <label>Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="Enter password"
+              required
+            />
+
+            {error && <p style={{ color: '#b42318' }}>{error}</p>}
+
+            <button type="submit" disabled={loading}>
+              {loading ? 'Signing in...' : 'Login to Dashboard'}
+            </button>
+          </form>
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHero
+        eyebrow="ADMINISTRATION"
+        title="Website control centre."
+        copy="Manage customer enquiries and consultation requests."
+      />
+
+      <section className="section-pad">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
+          <h2>Admin Dashboard</h2>
+          <button onClick={handleLogout}>Logout</button>
+        </div>
+
+        {error && <p style={{ color: '#b42318' }}>{error}</p>}
+
+        <div className="admin-stats">
+          <div>
+            <span>Total Enquiries</span>
+            <strong>{enquiries.length}</strong>
+          </div>
+          <div>
+            <span>Total Consultations</span>
+            <strong>{consultations.length}</strong>
+          </div>
+          <div>
+            <span>Dashboard Status</span>
+            <strong style={{ fontSize: '20px' }}>Active</strong>
+          </div>
+          <div>
+            <span>Account</span>
+            <strong style={{ fontSize: '20px' }}>Admin</strong>
+          </div>
+        </div>
+
+        {dataLoading ? (
+          <p>Loading dashboard data...</p>
+        ) : (
+          <>
+            <h2 style={{ marginTop: '40px' }}>Customer Enquiries</h2>
+
+            {enquiries.length === 0 ? (
+              <p>No enquiries found.</p>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '20px' }}>
+                  <thead>
+                    <tr>
+                      <th align="left">Name</th>
+                      <th align="left">Email</th>
+                      <th align="left">Phone</th>
+                      <th align="left">Country</th>
+                      <th align="left">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {enquiries.map(item => (
+                      <tr key={item.id}>
+                        <td>{item.name}</td>
+                        <td>{item.email}</td>
+                        <td>{item.phone}</td>
+                        <td>{item.country || '-'}</td>
+                        <td>{item.status || 'Pending'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <h2 style={{ marginTop: '45px' }}>Consultation Requests</h2>
+
+            {consultations.length === 0 ? (
+              <p>No consultations found.</p>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '20px' }}>
+                  <thead>
+                    <tr>
+                      <th align="left">Name</th>
+                      <th align="left">Email</th>
+                      <th align="left">Phone</th>
+                      <th align="left">Country</th>
+                      <th align="left">Date</th>
+                      <th align="left">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {consultations.map(item => (
+                      <tr key={item.id}>
+                        <td>{item.name}</td>
+                        <td>{item.email}</td>
+                        <td>{item.phone}</td>
+                        <td>{item.country || '-'}</td>
+                        <td>{item.date || '-'}</td>
+                        <td>{item.status || 'Pending'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}
+
 function NotFound(){return <PageHero eyebrow="404" title="This page has moved." copy="The page you are looking for could not be found."/>}
 function App(){const loc=useLocation();React.useEffect(()=>{window.scrollTo(0,0)},[loc.pathname]);return <Shell><Routes><Route path="/" element={<Home/>}/><Route path="/about" element={<About/>}/><Route path="/services/:slug" element={<ServiceDetail/>}/><Route path="/countries/:slug" element={<CountryDetail/>}/><Route path="/study-abroad" element={<InfoPage type="study"/>}/><Route path="/work-abroad" element={<InfoPage type="work"/>}/><Route path="/success-stories" element={<Stories/>}/><Route path="/blog" element={<Blog/>}/><Route path="/contact" element={<FormPage/>}/><Route path="/consultation" element={<FormPage consult/>}/><Route path="/admin" element={<Admin/>}/><Route path="*" element={<NotFound/>}/></Routes></Shell>}
 export default App;
